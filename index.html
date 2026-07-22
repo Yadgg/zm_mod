@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>🐱 桌面宠物猫咪</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: #1a1a2e;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #eee;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 顶部状态栏 */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 16px;
+            background: rgba(0,0,0,0.3);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+        .status-bar .time { font-size: 14px; font-variant-numeric: tabular-nums; color: #aaa; }
+        .status-bar .state-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .status-bar .dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #00d9ff; animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+        /* 宠物舞台 */
+        .stage {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(180deg, #0f3460 0%, #16213e 50%, #1a1a2e 100%);
+            touch-action: none;
+        }
+        .floor {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 60px;
+            background: linear-gradient(180deg, #1a1a2e 0%, #0f0f1a 100%);
+        }
+
+        /* 猫咪 */
+        .cat {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            cursor: grab;
+            transition: none;
+            will-change: transform, left, bottom;
+        }
+        .cat:active { cursor: grabbing; }
+        .cat svg {
+            width: 100%; height: 100%;
+            filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4));
+        }
+
+        /* 粒子 */
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            border-radius: 50%;
+        }
+        .zzz {
+            position: absolute;
+            font-size: 18px;
+            color: #a29bfe;
+            font-weight: bold;
+            pointer-events: none;
+            opacity: 0;
+        }
+        .food {
+            position: absolute;
+            font-size: 28px;
+            pointer-events: none;
+            animation: foodDrop 0.6s ease-out forwards;
+        }
+        @keyframes foodDrop {
+            0% { transform: translateY(-50px) scale(0.3); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        @keyframes foodEat {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0) translateY(-20px); opacity: 0; }
+        }
+
+        /* 控制面板 */
+        .controls {
+            background: #16213e;
+            border-top: 1px solid #2a2a4a;
+            padding: 12px;
+            padding-bottom: max(12px, env(safe-area-inset-bottom));
+            z-index: 100;
+        }
+        .auto-toggle {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1a1a3e;
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+        }
+        .auto-toggle span { font-size: 14px; }
+        .switch {
+            width: 50px; height: 28px;
+            background: #333; border-radius: 14px;
+            position: relative; cursor: pointer;
+            transition: background 0.3s;
+        }
+        .switch.on { background: #e94560; }
+        .switch::after {
+            content: ''; position: absolute;
+            width: 22px; height: 22px;
+            background: #fff; border-radius: 50%;
+            top: 3px; left: 3px;
+            transition: transform 0.3s;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .switch.on::after { transform: translateX(22px); }
+
+        .btn-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+        .btn {
+            background: #1a1a3e;
+            border: 1px solid #2a2a4a;
+            border-radius: 12px;
+            padding: 10px 4px;
+            color: #eee;
+            font-size: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            -webkit-touch-callout: none;
+        }
+        .btn:active {
+            transform: scale(0.95);
+            background: #2a2a5a;
+        }
+        .btn.active {
+            background: #e94560;
+            border-color: #e94560;
+            box-shadow: 0 0 15px rgba(233,69,96,0.3);
+        }
+        .btn .icon { font-size: 22px; line-height: 1; }
+
+        .size-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .size-row .btn {
+            flex: 1;
+            flex-direction: row;
+            justify-content: center;
+            font-size: 13px;
+        }
+
+        /* 爱心特效 */
+        .heart {
+            position: absolute;
+            font-size: 20px;
+            pointer-events: none;
+            animation: heartFloat 1.5s ease-out forwards;
+        }
+        @keyframes heartFloat {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-80px) scale(1.5); opacity: 0; }
+        }
+
+        /* 提示 */
+        .toast {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 20px;
+            font-size: 14px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div class="status-bar">
+        <div class="state-badge">
+            <div class="dot"></div>
+            <span id="stateText">🐱 待机</span>
+        </div>
+        <div class="time" id="clock">00:00</div>
+    </div>
+
+    <div class="stage" id="stage">
+        <div class="floor"></div>
+        <div class="cat" id="cat">
+            <svg viewBox="0 0 100 100" id="catSvg">
+                <defs>
+                    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" style="stop-color:#ff9f43"/>
+                        <stop offset="100%" style="stop-color:#f0932b"/>
+                    </linearGradient>
+                    <linearGradient id="bellyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" style="stop-color:#feca57"/>
+                        <stop offset="100%" style="stop-color:#ff9f43"/>
+                    </linearGradient>
+                </defs>
+                <!-- 尾巴 -->
+                <path id="tail" d="M 75 65 Q 90 55 88 40" stroke="#ff9f43" stroke-width="6" stroke-linecap="round" fill="none"/>
+                <!-- 身体 -->
+                <ellipse id="body" cx="50" cy="65" rx="28" ry="22" fill="url(#bodyGrad)"/>
+                <!-- 肚子 -->
+                <ellipse id="belly" cx="50" cy="68" rx="14" ry="10" fill="url(#bellyGrad)" opacity="0.7"/>
+                <!-- 头 -->
+                <circle id="head" cx="50" cy="38" r="20" fill="url(#bodyGrad)"/>
+                <!-- 耳朵 -->
+                <polygon id="earL" points="35,25 30,10 45,22" fill="#ff9f43"/>
+                <polygon id="earR" points="65,25 70,10 55,22" fill="#ff9f43"/>
+                <polygon id="earInnerL" points="37,23 33,14 43,21" fill="#feca57"/>
+                <polygon id="earInnerR" points="63,23 67,14 57,21" fill="#feca57"/>
+                <!-- 眼睛 -->
+                <ellipse id="eyeL" cx="42" cy="36" rx="4" ry="5" fill="#2d3436"/>
+                <ellipse id="eyeR" cx="58" cy="36" rx="4" ry="5" fill="#2d3436"/>
+                <circle id="eyeHL" cx="43" cy="34" r="1.5" fill="#fff"/>
+                <circle id="eyeHR" cx="59" cy="34" r="1.5" fill="#fff"/>
+                <!-- 鼻子 -->
+                <polygon id="nose" points="50,42 47,46 53,46" fill="#e17055"/>
+                <!-- 嘴巴 -->
+                <path id="mouthL" d="M 50 46 Q 45 52 42 48" stroke="#2d3436" stroke-width="1.5" fill="none"/>
+                <path id="mouthR" d="M 50 46 Q 55 52 58 48" stroke="#2d3436" stroke-width="1.5" fill="none"/>
+                <!-- 胡须 -->
+                <line x1="30" y1="42" x2="18" y2="38" stroke="#2d3436" stroke-width="1" opacity="0.5"/>
+                <line x1="30" y1="46" x2="16" y2="46" stroke="#2d3436" stroke-width="1" opacity="0.5"/>
+                <line x1="70" y1="42" x2="82" y2="38" stroke="#2d3436" stroke-width="1" opacity="0.5"/>
+                <line x1="70" y1="46" x2="84" y2="46" stroke="#2d3436" stroke-width="1" opacity="0.5"/>
+                <!-- 爪子 -->
+                <ellipse id="pawL" cx="38" cy="84" rx="6" ry="4" fill="#feca57"/>
+                <ellipse id="pawR" cx="62" cy="84" rx="6" ry="4" fill="#feca57"/>
+                <!-- 游戏手柄 -->
+                <g id="gamepad" opacity="0">
+                    <rect x="32" y="55" width="36" height="20" rx="4" fill="#636e72"/>
+                    <circle cx="40" cy="62" r="3" fill="#b2bec3"/>
+                    <circle cx="60" cy="62" r="3" fill="#b2bec3"/>
+                    <rect x="48" y="58" width="4" height="8" rx="1" fill="#dfe6e9"/>
+                </g>
+            </svg>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="auto-toggle">
+            <span>🧠 智能作息模式</span>
+            <div class="switch on" id="autoSwitch"></div>
+        </div>
+        <div class="btn-grid">
+            <div class="btn active" id="btn-idle" onclick="setState('idle')">
+                <span class="icon">🐱</span><span>待机</span>
+            </div>
+            <div class="btn" id="btn-walk" onclick="setState('walking')">
+                <span class="icon">🚶</span><span>散步</span>
+            </div>
+            <div class="btn" id="btn-eat" onclick="setState('eating')">
+                <span class="icon">🍚</span><span>吃饭</span>
+            </div>
+            <div class="btn" id="btn-sleep" onclick="setState('sleeping')">
+                <span class="icon">😴</span><span>睡觉</span>
+            </div>
+            <div class="btn" id="btn-game" onclick="setState('gaming')">
+                <span class="icon">🎮</span><span>游戏</span>
+            </div>
+            <div class="btn" onclick="feedCat()">
+                <span class="icon">🐟</span><span>喂鱼</span>
+            </div>
+            <div class="btn" onclick="petCat()">
+                <span class="icon">👋</span><span>抚摸</span>
+            </div>
+            <div class="btn" onclick="resetPos()">
+                <span class="icon">📍</span><span>归位</span>
+            </div>
+        </div>
+        <div class="size-row">
+            <div class="btn" onclick="changeSize(1.2)">🔍 变大</div>
+            <div class="btn" onclick="changeSize(0.85)">🔎 变小</div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+<script>
+// ========== 状态常量 ==========
+const STATES = { IDLE:'idle', WALKING:'walking', EATING:'eating', SLEEPING:'sleeping', GAMING:'gaming' };
+const STATE_NAMES = { [STATES.IDLE]:'🐱 待机', [STATES.WALKING]:'🚶 散步', [STATES.EATING]:'🍚 吃饭', [STATES.SLEEPING]:'😴 睡觉', [STATES.GAMING]:'🎮 打游戏' };
+const TIME_SCHEDULE = [
+    {start:0,end:7,state:STATES.SLEEPING,label:'🌙 睡觉'},
+    {start:7,end:8,state:STATES.EATING,label:'🍚 早饭'},
+    {start:8,end:11,state:STATES.IDLE,label:'🐱 待机'},
+    {start:11,end:13,state:STATES.EATING,label:'🍚 午饭'},
+    {start:13,end:14,state:STATES.SLEEPING,label:'😴 午睡'},
+    {start:14,end:17,state:STATES.GAMING,label:'🎮 游戏'},
+    {start:17,end:19,state:STATES.EATING,label:'🍚 晚饭'},
+    {start:19,end:22,state:STATES.GAMING,label:'🎮 游戏'},
+    {start:22,end:24,state:STATES.SLEEPING,label:'🌙 睡觉'}
+];
+
+// ========== 全局状态 ==========
+let currentState = STATES.IDLE, isAutoMode = true, catScale = 1;
+let walkDir = 1, isWalking = false, walkSpeed = 1.5;
+let catX = 50, catY = 15; // percentage
+let breathePhase = 0, walkBounce = 0, frameCount = 0;
+let isDragging = false, dragOffsetX = 0, dragOffsetY = 0;
+let dustParticles = [], zzzParticles = [], foodItems = [];
+let stats = {walk:0, feed:0, game:0};
+
+const cat = document.getElementById('cat');
+const stage = document.getElementById('stage');
+const stateText = document.getElementById('stateText');
+const clock = document.getElementById('clock');
+const autoSwitch = document.getElementById('autoSwitch');
+const toast = document.getElementById('toast');
+
+const svgEls = {
+    body:document.getElementById('body'), head:document.getElementById('head'),
+    earL:document.getElementById('earL'), earR:document.getElementById('earR'),
+    eyeL:document.getElementById('eyeL'), eyeR:document.getElementById('eyeR'),
+    eyeHL:document.getElementById('eyeHL'), eyeHR:document.getElementById('eyeHR'),
+    mouthL:document.getElementById('mouthL'), mouthR:document.getElementById('mouthR'),
+    tail:document.getElementById('tail'), gamepad:document.getElementById('gamepad'),
+    belly:document.getElementById('belly')
+};
+
+// ========== 初始化 ==========
+function init() {
+    updateClock();
+    checkTimeSchedule();
+    setInterval(updateClock, 1000);
+    setInterval(checkTimeSchedule, 60000);
+    requestAnimationFrame(animate);
+
+    // 触摸/拖拽
+    cat.addEventListener('touchstart', handleTouchStart, {passive:false});
+    cat.addEventListener('touchmove', handleTouchMove, {passive:false});
+    cat.addEventListener('touchend', handleTouchEnd);
+    cat.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    // 自动模式开关
+    autoSwitch.addEventListener('click', toggleAuto);
+
+    // 防止页面滚动
+    document.body.addEventListener('touchmove', function(e) { e.preventDefault(); }, {passive:false});
+}
+
+function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1500);
+}
+
+// ========== 时间相关 ==========
+function updateClock() {
+    const now = new Date();
+    clock.textContent = now.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+}
+
+function checkTimeSchedule() {
+    if (!isAutoMode) return;
+    const hour = new Date().getHours();
+    for (const slot of TIME_SCHEDULE) {
+        if (hour >= slot.start && hour < slot.end && currentState !== slot.state) {
+            setState(slot.state, true);
+            showToast(`⏰ 自动切换: ${STATE_NAMES[slot.state]}`);
+            break;
+        }
+    }
+}
+
+// ========== 状态切换 ==========
+function setState(state, fromAuto=false) {
+    currentState = state;
+    isWalking = (state === STATES.WALKING);
+    stateText.textContent = STATE_NAMES[state];
+
+    document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+    const btnMap = {[STATES.IDLE]:'btn-idle', [STATES.WALKING]:'btn-walk', [STATES.EATING]:'btn-eat', [STATES.SLEEPING]:'btn-sleep', [STATES.GAMING]:'btn-game'};
+    const activeBtn = document.getElementById(btnMap[state]);
+    if (activeBtn) activeBtn.classList.add('active');
+
+    if (!fromAuto) {
+        isAutoMode = false;
+        autoSwitch.classList.remove('on');
+    }
+
+    if (state === STATES.WALKING) stats.walk++;
+    if (state === STATES.GAMING) stats.game++;
+}
+
+function toggleAuto() {
+    isAutoMode = !isAutoMode;
+    autoSwitch.classList.toggle('on', isAutoMode);
+    if (isAutoMode) {
+        checkTimeSchedule();
+        showToast('🧠 智能模式已开启');
+    } else {
+        showToast('🧠 智能模式已关闭');
+    }
+}
+
+// ========== 交互功能 ==========
+function feedCat() {
+    stats.feed++;
+    const foods = ['🐟','🍗','🥛','🍤','🧀','🍖'];
+    const food = document.createElement('div');
+    food.className = 'food';
+    food.textContent = foods[Math.floor(Math.random()*foods.length)];
+    food.style.left = (catX + Math.random()*10-5) + '%';
+    food.style.bottom = (catY + 15) + '%';
+    stage.appendChild(food);
+
+    setTimeout(() => {
+        food.style.animation = 'foodEat 0.5s ease-out forwards';
+        setTimeout(() => food.remove(), 500);
+    }, 1500);
+
+    const prev = currentState;
+    setState(STATES.EATING);
+    showToast('🐟 喂食成功！');
+    setTimeout(() => {
+        if (isAutoMode) checkTimeSchedule();
+        else if (currentState === STATES.EATING) setState(prev);
+    }, 3000);
+}
+
+function petCat() {
+    // 爱心特效
+    for (let i=0; i<3; i++) {
+        setTimeout(() => {
+            const heart = document.createElement('div');
+            heart.className = 'heart';
+            heart.textContent = '❤️';
+            const rect = cat.getBoundingClientRect();
+            const stageRect = stage.getBoundingClientRect();
+            heart.style.left = (rect.left - stageRect.left + rect.width/2 + Math.random()*40-20) + 'px';
+            heart.style.top = (rect.top - stageRect.top) + 'px';
+            stage.appendChild(heart);
+            setTimeout(() => heart.remove(), 1500);
+        }, i*200);
+    }
+
+    // 开心表情
+    svgEls.mouthL.setAttribute('d', 'M 50 46 Q 45 40 42 44');
+    svgEls.mouthR.setAttribute('d', 'M 50 46 Q 55 40 58 44');
+    showToast('👋 猫咪很开心！');
+    setTimeout(() => {
+        svgEls.mouthL.setAttribute('d', 'M 50 46 Q 45 52 42 48');
+        svgEls.mouthR.setAttribute('d', 'M 50 46 Q 55 52 58 48');
+    }, 1500);
+}
+
+function changeSize(factor) {
+    catScale = Math.max(0.5, Math.min(2, catScale * factor));
+    cat.style.width = (120 * catScale) + 'px';
+    cat.style.height = (120 * catScale) + 'px';
+    showToast(catScale > 1 ? '🔍 变大了！' : '🔎 变小了！');
+}
+
+function resetPos() {
+    catX = 50; catY = 15;
+    cat.style.left = '50%';
+    cat.style.bottom = '15%';
+    cat.style.transform = 'translateX(-50%)';
+    showToast('📍 已归位');
+}
+
+// ========== 拖拽 ==========
+function handleTouchStart(e) {
+    e.preventDefault();
+    isDragging = true;
+    const touch = e.touches[0];
+    const rect = stage.getBoundingClientRect();
+    dragOffsetX = touch.clientX - (catX/100 * rect.width);
+    dragOffsetY = touch.clientY - ((100-catY)/100 * rect.height);
+}
+function handleTouchMove(e) {
+    if (!isDragging) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    const rect = stage.getBoundingClientRect();
+    catX = ((touch.clientX - dragOffsetX) / rect.width) * 100;
+    catY = 100 - ((touch.clientY - dragOffsetY) / rect.height) * 100;
+    catX = Math.max(5, Math.min(95, catX));
+    catY = Math.max(10, Math.min(85, catY));
+    cat.style.left = catX + '%';
+    cat.style.bottom = catY + '%';
+    cat.style.transform = 'translateX(-50%)';
+}
+function handleTouchEnd() { isDragging = false; }
+
+function handleMouseDown(e) {
+    isDragging = true;
+    const rect = stage.getBoundingClientRect();
+    dragOffsetX = e.clientX - (catX/100 * rect.width);
+    dragOffsetY = e.clientY - ((100-catY)/100 * rect.height);
+}
+function handleMouseMove(e) {
+    if (!isDragging) return;
+    const rect = stage.getBoundingClientRect();
+    catX = ((e.clientX - dragOffsetX) / rect.width) * 100;
+    catY = 100 - ((e.clientY - dragOffsetY) / rect.height) * 100;
+    catX = Math.max(5, Math.min(95, catX));
+    catY = Math.max(10, Math.min(85, catY));
+    cat.style.left = catX + '%';
+    cat.style.bottom = catY + '%';
+    cat.style.transform = 'translateX(-50%)';
+}
+function handleMouseUp() { isDragging = false; }
+
+// ========== 动画循环 ==========
+function animate() {
+    frameCount++;
+    breathePhase += 0.03;
+
+    const breathe = 1 + Math.sin(breathePhase) * 0.03;
+    const breatheY = Math.sin(breathePhase) * 2;
+
+    // 散步逻辑
+    if (isWalking && !isDragging) {
+        walkBounce += 0.15;
+        catX += walkSpeed * walkDir * 0.15;
+
+        if (catX <= 8) { catX = 8; walkDir = 1; }
+        if (catX >= 92) { catX = 92; walkDir = -1; }
+        if (Math.random() < 0.002) walkDir *= -1;
+
+        if (Math.random() < 0.2) createDust();
+
+        const bounce = Math.abs(Math.sin(walkBounce)) * 12;
+        cat.style.bottom = (catY + bounce/5) + '%';
+    } else {
+        cat.style.bottom = catY + '%';
+    }
+
+    cat.style.left = catX + '%';
+    const flip = walkDir > 0 ? 1 : -1;
+    cat.style.transform = `translateX(-50%) scaleX(${flip})`;
+
+    updateCatAnimation(breathe, breatheY);
+    updateDust();
+    updateZzz();
+
+    requestAnimationFrame(animate);
+}
+
+function updateCatAnimation(breathe, breatheY) {
+    svgEls.body.setAttribute('ry', 22 * breathe);
+    svgEls.head.setAttribute('cy', 38 + breatheY);
+    svgEls.earL.setAttribute('transform', `translate(0, ${breatheY*0.5})`);
+    svgEls.earR.setAttribute('transform', `translate(0, ${breatheY*0.5})`);
+
+    const tailWag = Math.sin(frameCount * 0.05) * 5;
+    svgEls.tail.setAttribute('d', `M 75 65 Q ${90+tailWag} 55 ${88+tailWag*1.5} 40`);
+
+    switch (currentState) {
+        case STATES.SLEEPING:
+            svgEls.eyeL.setAttribute('ry', 0.5);
+            svgEls.eyeR.setAttribute('ry', 0.5);
+            svgEls.eyeHL.setAttribute('opacity', 0);
+            svgEls.eyeHR.setAttribute('opacity', 0);
+            if (frameCount % 60 === 0) createZzz();
+            break;
+        case STATES.EATING:
+            svgEls.mouthL.setAttribute('d', 'M 50 46 Q 45 55 42 50');
+            svgEls.mouthR.setAttribute('d', 'M 50 46 Q 55 55 58 50');
+            svgEls.eyeL.setAttribute('ry', 5);
+            svgEls.eyeR.setAttribute('ry', 5);
+            svgEls.eyeHL.setAttribute('opacity', 1);
+            svgEls.eyeHR.setAttribute('opacity', 1);
+            break;
+        case STATES.GAMING:
+            svgEls.gamepad.setAttribute('opacity', 1);
+            svgEls.eyeL.setAttribute('ry', 6);
+            svgEls.eyeR.setAttribute('ry', 6);
+            svgEls.eyeHL.setAttribute('cx', 44);
+            svgEls.eyeHR.setAttribute('cx', 60);
+            break;
+        default:
+            svgEls.gamepad.setAttribute('opacity', 0);
+            svgEls.eyeL.setAttribute('ry', 5);
+            svgEls.eyeR.setAttribute('ry', 5);
+            svgEls.eyeHL.setAttribute('opacity', 1);
+            svgEls.eyeHR.setAttribute('opacity', 1);
+            svgEls.eyeHL.setAttribute('cx', 43);
+            svgEls.eyeHR.setAttribute('cx', 59);
+            svgEls.mouthL.setAttribute('d', 'M 50 46 Q 45 52 42 48');
+            svgEls.mouthR.setAttribute('d', 'M 50 46 Q 55 52 58 48');
+            break;
+    }
+}
+
+// ========== 粒子系统 ==========
+function createDust() {
+    const dust = document.createElement('div');
+    dust.className = 'particle';
+    const rect = stage.getBoundingClientRect();
+    const catPixelX = (catX/100) * rect.width;
+    const catPixelY = ((100-catY)/100) * rect.height;
+    dust.style.left = (catPixelX + (Math.random()-0.5)*40) + 'px';
+    dust.style.top = (catPixelY + 80) + 'px';
+    const size = 3 + Math.random()*5;
+    dust.style.width = size + 'px';
+    dust.style.height = size + 'px';
+    dust.style.background = `rgba(200,180,160,${0.3+Math.random()*0.3})`;
+    stage.appendChild(dust);
+    dustParticles.push({el:dust, life:1, vy:-0.5-Math.random(), vx:(Math.random()-0.5)*2});
+}
+
+function updateDust() {
+    for (let i=dustParticles.length-1; i>=0; i--) {
+        const p = dustParticles[i];
+        p.life -= 0.03;
+        const top = parseFloat(p.el.style.top);
+        const left = parseFloat(p.el.style.left);
+        p.el.style.top = (top + p.vy) + 'px';
+        p.el.style.left = (left + p.vx) + 'px';
+        p.el.style.opacity = p.life;
+        if (p.life <= 0) { p.el.remove(); dustParticles.splice(i,1); }
+    }
+}
+
+function createZzz() {
+    const z = document.createElement('div');
+    z.className = 'zzz';
+    z.textContent = 'Z';
+    const rect = stage.getBoundingClientRect();
+    const catPixelX = (catX/100) * rect.width;
+    const catPixelY = ((100-catY)/100) * rect.height;
+    z.style.left = (catPixelX + 40) + 'px';
+    z.style.top = (catPixelY - 20) + 'px';
+    z.style.fontSize = (14 + Math.random()*10) + 'px';
+    stage.appendChild(z);
+    zzzParticles.push({el:z, life:1, vy:-0.5, t:0});
+}
+
+function updateZzz() {
+    for (let i=zzzParticles.length-1; i>=0; i--) {
+        const p = zzzParticles[i];
+        p.life -= 0.008;
+        p.t += 0.05;
+        const top = parseFloat(p.el.style.top);
+        const left = parseFloat(p.el.style.left);
+        p.el.style.top = (top + p.vy) + 'px';
+        p.el.style.left = (left + Math.sin(p.t)*0.5) + 'px';
+        p.el.style.opacity = p.life;
+        if (p.life <= 0) { p.el.remove(); zzzParticles.splice(i,1); }
+    }
+}
+
+// 启动
+init();
+</script>
+</body>
+</html>
